@@ -1,0 +1,22 @@
+# Database
+*.db
+
+# Python
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.venv/
+__pycache__/
+
+# User files
+output.md
+input.yaml
+
+# Data source files (can be re-downloaded)
+data/openngc_database_files/*.csv
+data/messcat.dat
+data/wds*.txt
+
+# OS files
+.DS_Store
+Thumbs.db

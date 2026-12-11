@@ -1,0 +1,43 @@
+# Observer location (WGS84 coordinates)
+latitude: 40.7128       # Your latitude (-90 to 90, North positive)
+longitude: -74.0060     # Your longitude (-180 to 180, West negative)
+
+# Session time (ISO 8601 with timezone offset)
+start_time: "2025-01-15T21:00:00+01:00"   # Example: Jan 15, 9 PM CET
+end_time: "2025-01-16T03:00:00+01:00"      # Example: Jan 16, 3 AM CET
+
+# Observation direction (cardinal)
+# App searches ±60° sector centered on this direction
+direction: south
+
+# Altitude limits above horizon (degrees)
+min_altitude: 20   # Objects below this altitude are ignored
+max_altitude: 80   # Objects above this are too close to zenith (avoiding airmass issues)
+
+# Equipment and sky quality
+telescope_diameter_mm: 200   # Telescope aperture in millimeters
+sqm: 21.5                   # Your SQM-L meter reading (typical range: 19-22)
+# Note: SQM must be manually measured with a Sky Quality Meter device.
+# There is no reliable API for coordinate-based SQM lookup.
+
+# Optional hard magnitude range (numeric bounds on the magnitude scale;
+# smaller number = brighter object). For double stars these bounds and the
+# limiting-magnitude check apply to the FAINTER component of the pair.
+# brightest_magnitude: 3      # Reject objects brighter than mag 3
+# faintest_magnitude: 14      # Reject objects fainter than mag 14
+
+# Optional angular separation range for double stars (arcsec, inclusive).
+# DSOs have no separation field, so this only affects catalog_type: double_stars.
+# min_separation_arcsec: 1
+# max_separation_arcsec: 30
+
+# Target catalog type
+catalog_type: dso            # "dso" or "double_stars"
+
+# Which criterion filters DSOs (dso catalog only):
+#   magnitude          - total magnitude (hard bounds above + limiting magnitude)
+#   surface_brightness - mean surface brightness; objects with SB fainter than
+#                        SQM + 2.0 mag/arcsec² are rejected as washed out.
+#                        Objects without an SB value (clusters, nebulae)
+#                        fall back to the magnitude filters.
+# filter_mode: surface_brightness
