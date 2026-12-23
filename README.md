@@ -66,30 +66,23 @@ See `input.yaml.sample` for a complete example with comments. Key fields:
 | `telescope_diameter_mm` | Telescope aperture (mm) | `200` |
 | `sqm` | Sky Quality Meter reading | `21.5` |
 | `catalog_type` | Target type | `dso` or `double_stars` |
-| `filter_mode` | DSO filtering criterion (optional, default `magnitude`) | `magnitude` or `surface_brightness` |
+
+The app searches a ±45° sector centered on `direction` and keeps only objects
+whose meridian **transit falls inside the session window**.
 | `brightest_magnitude` / `faintest_magnitude` | Optional hard magnitude bounds | `14` |
 | `min_separation_arcsec` / `max_separation_arcsec` | Optional angular separation bounds for double stars (arcsec) | `1` / `30` |
 
-### Filter modes (DSO catalog)
+### DSO filtering
 
-`filter_mode` selects which criterion filters deep sky objects:
-
-- **`magnitude`** (default): hard magnitude bounds (if set) plus rejection of
-  objects fainter than the calculated limiting magnitude.
-- **`surface_brightness`**: objects with a known surface brightness (galaxies)
-  are rejected when their SB is fainter than **SQM + 2.0 mag/arcsec²** — anything
-  that diffuse is washed out through any aperture. Objects without an SB value
-  (open clusters, nebulae) fall back to the magnitude filters. Double stars are
-  unaffected by this setting.
+Deep sky objects are filtered on **total magnitude**: optional hard bounds
+(`brightest_magnitude` / `faintest_magnitude`) plus rejection of objects fainter
+than the calculated limiting magnitude. Surface brightness is stored in the
+database but not used for filtering.
 
 Double-star magnitude filtering always uses the **fainter component** of the pair,
 so a pair is only listed when both stars are within reach of your setup.
 The optional `min_separation_arcsec` / `max_separation_arcsec` bounds apply to
 `double_stars` only (DSOs carry no separation field).
-
-Source data note: OpenNGC's `SurfBr` column is **B-band** surface brightness
-(mean within the 25 mag/arcsec² isophote), while SQM readings are effectively
-V-band; the SQM + 2 ceiling is a heuristic, not a photometrically strict bound.
 
 ## Data Sources
 

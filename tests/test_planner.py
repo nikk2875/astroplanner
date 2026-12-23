@@ -83,6 +83,21 @@ class TestPlanSession:
         content = output_path.read_text(encoding="utf-8")
         assert "TEST_TARGET" in content
 
+    def test_target_without_transit_in_window_dropped(self, stub_catalog, tmp_path):
+        """Only objects whose meridian transit falls in the session are kept.
+
+        LST at the fixture session start is ~23.8h, so RA 2h transits inside
+        the 6h window while RA 15h would need ~8.8h of sidereal drift.
+        """
+        dso_rows, _ = stub_catalog
+        dso_rows.append(_make_target(ra_hours=15, ra_decimal=15.0))
+        config_path = _write_config(tmp_path)
+        output_path = tmp_path / "output.md"
+
+        planner_module.plan_session(config_path, str(output_path))
+
+        assert not output_path.exists()
+
     def test_faint_target_filtered_by_limiting_magnitude(self, stub_catalog, tmp_path):
         """A target far fainter than the limiting magnitude is dropped."""
         dso_rows, _ = stub_catalog
@@ -117,56 +132,11 @@ class TestPlanSession:
         # mag 8.0 is fainter than the faintest_magnitude=6 bound -> dropped
         assert not output_path.exists()
 
-    def test_surface_brightness_mode_rejects_diffuse(self, stub_catalog, tmp_path):
-        """In SB mode, objects fainter than SQM + 2 mag/arcsec² are dropped."""
-        dso_rows, _ = stub_catalog
-        # sqm=21.0 -> ceiling is 23.0; SB 25.0 is too diffuse even though the
-        # total magnitude (8.0) would pass every magnitude filter.
-        dso_rows.append(_make_target(surface_brightness=25.0))
-        config_path = _write_config(tmp_path, filter_mode="surface_brightness")
-        output_path = tmp_path / "output.md"
-
-        planner_module.plan_session(config_path, str(output_path))
-
-        assert not output_path.exists()
-
-    def test_surface_brightness_mode_keeps_compact(self, stub_catalog, tmp_path):
-        """In SB mode, objects at or above the SQM + 2 ceiling are kept."""
-        dso_rows, _ = stub_catalog
-        dso_rows.append(_make_target(surface_brightness=22.5))
-        config_path = _write_config(tmp_path, filter_mode="surface_brightness")
-        output_path = tmp_path / "output.md"
-
-        planner_module.plan_session(config_path, str(output_path))
-
-        assert output_path.exists()
-        content = output_path.read_text(encoding="utf-8")
-        assert "TEST_TARGET" in content
-
-    def test_surface_brightness_mode_falls_back_to_magnitude(
-        self, stub_catalog, tmp_path
-    ):
-        """Objects without an SB value are filtered on magnitude in SB mode."""
-        dso_rows, _ = stub_catalog
-        # No surface_brightness key -> magnitude path applies.
-        dso_rows.append(_make_target(surface_brightness=None))
-        dso_rows.append(
-            _make_target(name="TOO_DIFFUSE", surface_brightness=None, magnitude=25.0)
-        )
-        config_path = _write_config(tmp_path, filter_mode="surface_brightness")
-        output_path = tmp_path / "output.md"
-
-        planner_module.plan_session(config_path, str(output_path))
-
-        content = output_path.read_text(encoding="utf-8")
-        assert "TEST_TARGET" in content
-        assert "TOO_DIFFUSE" not in content
-
-    def test_default_mode_ignores_surface_brightness(self, stub_catalog, tmp_path):
-        """In the default magnitude mode, SB values never filter anything."""
+    def test_surface_brightness_never_filters(self, stub_catalog, tmp_path):
+        """Surface brightness is stored but never used for filtering."""
         dso_rows, _ = stub_catalog
         dso_rows.append(_make_target(surface_brightness=28.0))
-        config_path = _write_config(tmp_path)  # filter_mode defaults to magnitude
+        config_path = _write_config(tmp_path)
         output_path = tmp_path / "output.md"
 
         planner_module.plan_session(config_path, str(output_path))

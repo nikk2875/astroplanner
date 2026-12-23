@@ -159,6 +159,33 @@ class TestFetchOpenNGC:
         # Blank SurfBr becomes None (no fabricated value)
         assert by_name["M0031"]["surface_brightness"] is None
 
+    def test_negative_dec_preserved(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """Southern declinations keep their sign (regression: double negation)."""
+        self._write_openngc_csv(
+            tmp_path,
+            [
+                "NGC1360;PN;03:33:14.65;-25:52:18.2;For;9.4;;",
+                "NGC1097;G;02:46:19.05;+30:16:29.6;For;9.8;;",
+            ],
+        )
+        monkeypatch.setattr("astroplanner.fetch.DATA_DIR", tmp_path)
+        captured: list[dict] = []
+        monkeypatch.setattr(
+            "astroplanner.fetch.insert_dso_batch",
+            lambda records, db_path=None: captured.extend(records) or len(records),
+        )
+        monkeypatch.setattr("astroplanner.fetch.init_db", lambda db_path=None: None)
+
+        fetch_openngc(clear=False)
+
+        by_name = {r["name"]: r for r in captured}
+        # -25 - 52/60 - 18.2/3600 = -25.8717
+        assert by_name["NGC1360"]["dec_decimal"] == pytest.approx(-25.8717, abs=1e-3)
+        assert by_name["NGC1360"]["dec_degrees"] == pytest.approx(-25.0)
+        assert by_name["NGC1097"]["dec_decimal"] == pytest.approx(30.2749, abs=1e-3)
+
 
 class TestParseWDSLine:
     """Tests for fixed-width WDS web-format line parsing."""

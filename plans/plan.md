@@ -1,11 +1,15 @@
 # AstroPlanner — Implementation Plan
 
 > **Status (updated 2026-12-10):** Implemented; full quality gate green —
-> `pytest` 107 passed, `ruff check`, `ruff format --check`, `mypy src` all clean.
-> Since 2026-12-09: DSO filtering can use surface brightness (`filter_mode:
-> surface_brightness`; rejects SB fainter than SQM + 2.0 mag/arcsec², from the
-> OpenNGC `SurfBr` column). Source data files are in place and the full pipeline
-> has been exercised end-to-end (4,114 DSOs, 5,463 Struve entries).
+> `pytest` 108 passed, `ruff check`, `ruff format --check`, `mypy src` all clean.
+> Since 2026-12-09: optional double-star separation bounds (`min/max_separation_arcsec`),
+> double-star magnitude filters apply to the **fainter component**, meridian transit
+> in the session window is a **hard filter**, azimuth sector half-width reduced to
+> ±45°, a negative-declination sign bug in the OpenNGC fetch was fixed, and the
+> surface-brightness filter (`filter_mode`) was **removed** at the user's request
+> (SB is still stored in the database but never used). Source data files are in
+> place and the full pipeline has been exercised end-to-end (4,114 DSOs,
+> 5,463 Struve entries).
 > This plan has been updated in place to match as-built reality. Key deviations from
 > the original plan are recorded in the "Summary of Key Technical Decisions" table and
 > inline below (Python 3.13, no `astroplan`, SEDS Messier dropped, fixed-width WDS
@@ -93,8 +97,10 @@ astroplanner/
       brightest_magnitude: float | None = None
       faintest_magnitude: float | None = None
       catalog_type: Literal["dso", "double_stars"]
-      # As-built (2026-12-10): DSO filtering criterion selector
-      filter_mode: Literal["magnitude", "surface_brightness"] = "magnitude"
+      # As-built: optional angular separation bounds (arcsec, inclusive) for
+      # double stars only; DSO rows carry no separation field
+      min_separation_arcsec: float | None = None
+      max_separation_arcsec: float | None = None
   ```
 - Load config from `input.yaml` in the same directory as the script (or specified via `--config` flag)
 - Parse datetimes with timezone info using `astropy.time.Time`
@@ -113,7 +119,9 @@ astroplanner/
   end_time: "2025-01-16T03:00:00+01:00"      # Example: Jan 16, 3 AM CET
 
   # Observation direction (cardinal)
-  # App searches ±60° sector centered on this direction
+  # App searches ±45° sector centered on this direction (as-built 2026-12-10:
+  # reduced from ±60°; targets are additionally required to transit during the
+  # session window)
   direction: south
 
   # Altitude limits above horizon (degrees)
@@ -211,9 +219,10 @@ CREATE INDEX IF NOT EXISTS idx_ds_constellation ON double_stars(constellation);
 - Clone from `https://github.com/mattiaverga/openngc` or instruct user to place CSV files in `data/openngc_database_files/`
 - Parse `NGC.csv` (semicolon-delimited, with header; 13 columns of interest)
 - Extract fields: name, constellation, RA (`HH:MM:SS.ss`), Dec (`±DD:MM:SS.s`), magnitude, type, angular size
-- As-built (2026-12-10): also extracts the `SurfBr` column (mean B-band surface
-  brightness within the 25 mag/arcsec² isophote, galaxies only) into the nullable
-  `surface_brightness` column
+- As-built: also extracts the `SurfBr` column (mean B-band surface brightness
+  within the 25 mag/arcsec² isophote, galaxies only) into the nullable
+  `surface_brightness` column. The value is **stored but unused** — the SB filter
+  was removed at the user's request (2026-12-10).
 - Messier objects are covered via OpenNGC's `M` cross-reference column (107 entries)
 - Filter out objects with magnitude > 15 (too faint for amateur use)
 - Insert into `deep_sky_objects` table
@@ -311,7 +320,7 @@ CREATE INDEX IF NOT EXISTS idx_ds_constellation ON double_stars(constellation);
   design converted cardinal directions to an RA window, but "looking south" is an
   *azimuth* concept, not an RA one. Replaced with:
   - `azimuth_within_sector(azimuth: float, direction: str, half_width: float = SECTOR_HALF_WIDTH_DEG) -> bool`
-  - Checks whether an observed azimuth lies within ±60° of the direction's azimuth
+  - Checks whether an observed azimuth lies within ±45° of the direction's azimuth (as-built 2026-12-10: reduced from ±60°)
     center (north 0°, east 90°, south 180°, west 270°), handling 0°/360° wraparound.
   - `check_target_visibility` samples altitude/azimuth and applies this sector test,
     so the direction filter is now actually enforced (it was dead code before).
@@ -365,18 +374,29 @@ CREATE INDEX IF NOT EXISTS idx_ds_constellation ON double_stars(constellation);
   logging.info("Calculated limiting magnitude: %.1f", lm)
   ```
 
-- For each target, apply filters and check visibility *(as-built: magnitude resolved as
-  `target.get("magnitude")` falling back to `target.get("mag_primary")` for double stars;
-  filters skipped when magnitude is `None`)*
-- As-built (2026-12-10): when `filter_mode == "surface_brightness"`, DSOs with a
-  non-null `surface_brightness` are filtered via
-  `calculations.passes_surface_brightness_filter(sb, sqm, margin=2.0)` (rejects
-  SB > SQM + 2.0 mag/arcsec²) and skip the magnitude filters; objects without an
-  SB value fall back to the magnitude filters:
+- For each target, apply filters and check visibility *(as-built: for double stars
+  the magnitude used by the filters is the **fainter component**, `max(mag_primary,
+  mag_secondary)` ignoring `None`s, so a pair is only listed when both stars are
+  within reach; filters skipped when magnitude is `None`)*
+- As-built (2026-12-10): a surface-brightness filter (`filter_mode`) was implemented
+  and then **removed at the user's request** — DSOs are filtered on total magnitude
+  only. `surface_brightness` remains a database column (stored, unused).
+- As-built: optional separation bounds (`min_separation_arcsec` /
+  `max_separation_arcsec`, inclusive) are applied per target via
+  `calculations.passes_separation_filter()`; skipped when the row has no
+  `separation_arcsec` (i.e. DSOs).
+- As-built: targets whose meridian **transit falls outside the session window** are
+  dropped (hard filter, reusing the analytical `find_transit_time`):
   ```python
   observable_targets = []
 
   for target in targets:
+      # 0. Separation bounds (double_stars only)
+      if separation is not None and not passes_separation_filter(
+          separation, config.min_separation_arcsec, config.max_separation_arcsec
+      ):
+          continue
+
       # 1. Apply hard magnitude filters first (if set)
       if not apply_hard_filters(
           magnitude, config.brightest_magnitude, config.faintest_magnitude
@@ -384,27 +404,22 @@ CREATE INDEX IF NOT EXISTS idx_ds_constellation ON double_stars(constellation);
           continue
 
       # 2. Calculate limiting magnitude filter
-      if target["magnitude"] > lm:
+      if magnitude is not None and magnitude > lm:
           continue  # Too faint for this equipment/SQM
 
       # 3. Check visibility during session
-      visibility = check_target_visibility(
-          target["ra_decimal"],
-          target["dec_decimal"],
-          config.start_time,
-          config.end_time,
-          observer,
-          config.direction,
-          config.min_altitude,
-          config.max_altitude,
-      )
+      visibility = check_target_visibility(...)
+      if not visibility["visible"]:
+          continue
 
-      if visibility["visible"]:
-          # Add extra info to target dict
-          target["max_altitude"] = visibility["max_altitude"]
-          target["transits"] = visibility["transits"]
-          target["limiting_mag"] = lm
-          observable_targets.append(target)
+      # 4. Require a meridian transit inside the session window
+      if not visibility["transits"]:
+          continue
+
+      target["max_altitude"] = visibility["max_altitude"]
+      target["transits"] = visibility["transits"]
+      target["limiting_mag"] = lm
+      observable_targets.append(target)
   ```
 
 - Sort by max altitude (highest first = best viewing):
@@ -430,7 +445,7 @@ CREATE INDEX IF NOT EXISTS idx_ds_constellation ON double_stars(constellation);
     |-----------|-------|
     | Date | {start_time.date()} to {end_time.date()} |
     | Location | {lat}° {lon}° |
-    | Direction | {direction} (±60° sector) |
+    | Direction | {direction} (±45° sector) |
     | Telescope | {telescope_diameter_mm}mm aperture |
     | SQM | {sqm} mag/arcsec² |
     | Limiting Magnitude | {limiting_mag:.1f} |
@@ -440,9 +455,9 @@ CREATE INDEX IF NOT EXISTS idx_ds_constellation ON double_stars(constellation);
     ## Observable Targets
     ```
 
-  - **For DSO table** with columns *(as-built: an `SB` column for surface brightness
-    was added on 2026-12-10)*:
-    | Name | Constellation | RA (h:m:s) | Dec (d:m:s) | Mag | SB | Type | Angular Size | Max Alt | Transits |
+  - **For DSO table** with columns *(as-built: an `SB` column was added on
+    2026-12-10 and removed the same day when the SB filter was dropped)*:
+    | Name | Constellation | RA (h:m:s) | Dec (d:m:s) | Mag | Type | Angular Size | Max Alt | Transits |
     
     - Format RA/Dec in sexagesimal from decimal values
     - Show magnitude to 1 decimal place
@@ -624,7 +639,11 @@ cli()
 | **SQM source** | Manual entry in YAML | Most accurate; no reliable API exists for coordinate-based lookup |
 | **DSO sources** | OpenNGC only | CC-BY-SA-4.0; ~14K objects; Messier covered via the `M` column (SEDS `messcat.dat` is dead) |
 | **Double star source** | WDS filtered for Struve only | ~5,300 curated amateur-friendly entries from USNO public domain data |
-| **DSO filter criterion** | `filter_mode` config option *(as-built 2026-12-10)* | SB filtering rejects washed-out galaxies (SB > SQM + 2 mag/arcsec²) using OpenNGC's `SurfBr` column; non-galaxies fall back to magnitude filtering |
+| **DSO filter criterion** | Total magnitude only *(as-built 2026-12-10)* | An SB filter (`filter_mode`) was implemented, then removed at the user's request; `surface_brightness` is stored in the database but unused |
+| **Double-star magnitude filter** | Fainter component (`max(mag_primary, mag_secondary)`) | A pair is only listed when both stars are within reach |
+| **Separation bounds** | Optional, inclusive, double stars only | `min/max_separation_arcsec` in config; DSO rows have no separation field |
+| **Transit requirement** | Hard filter | Targets whose meridian transit falls outside the session window are dropped |
+| **Azimuth sector** | ±45° half-width | Reduced from ±60° as-built |
 | **Testing** | `pytest` mirroring `src/` layout | Per AGENTS.md; tests required before completion |
 | **Lint/Typecheck** | `ruff` + `mypy` | Per AGENTS.md; must pass before calling it done |
 
@@ -642,13 +661,14 @@ Load config → Validate parameters
 Query SQLite database for targets of chosen catalog type
     ↓
 For each target:
+  ├─ Apply separation bounds (double stars only, optional)
   ├─ Apply hard magnitude filters (if set)
   ├─ Calculate limiting magnitude from telescope + SQM
   ├─ Check if brighter than limiting magnitude
   ├─ Calculate altitude/azimuth at session times
-  ├─ Check if within direction sector
+  ├─ Check if within direction sector (±45°)
   ├─ Check if above min_altitude during session
-  └─ Check if transits during session
+  └─ Require a meridian transit inside the session window
     ↓
 Sort by max altitude (descending)
     ↓
@@ -688,7 +708,14 @@ This plan is complete and matches the as-built implementation. All clarification
 - ~~**Data files**~~ — **RESOLVED**: `data/openngc_database_files/NGC.csv` and
   `addendum.csv` are in place; the WDS consolidated file lives at
   `data/wds_catalog.txt` (verified against the WDS BIBLE). Fetch populates 4,114
-  DSOs (3,203 with surface brightness) and 5,463 Struve entries; `plan` has been
-  exercised end-to-end in both filter modes.
-- **Band caveat**: OpenNGC `SurfBr` is B-band; SQM is effectively V-band. The
-  SQM + 2.0 ceiling is a heuristic, not a photometrically strict bound.
+  DSOs (3,203 with surface brightness stored) and 5,463 Struve entries; `plan`
+  has been exercised end-to-end.
+- ~~**Negative-dec sign bug**~~ — **RESOLVED 2026-12-10**: `fetch.py` double-negated
+  declinations (`lstrip("+")` does not strip `-`), flipping all 2,008 southern
+  objects; fixed and covered by a regression test. Database repopulated with
+  `fetch --clear`.
+- ~~**Surface-brightness filtering**~~ — **REMOVED 2026-12-10** at the user's
+  request: `filter_mode`, `passes_surface_brightness_filter`, and the output `SB`
+  column were deleted. The `surface_brightness` database column remains (populated
+  by fetch, unused by the planner). Note: OpenNGC `SurfBr` is B-band while SQM is
+  effectively V-band — relevant only if SB filtering is ever reinstated.

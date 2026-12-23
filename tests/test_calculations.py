@@ -12,7 +12,6 @@ from astroplanner.calculations import (
     get_target_alt_az,
     interpolate_sqm_to_nelm,
     passes_separation_filter,
-    passes_surface_brightness_filter,
 )
 
 
@@ -34,25 +33,6 @@ class TestPassesSeparationFilter:
         assert passes_separation_filter(10.0, 1.0, 30.0) is True
         assert passes_separation_filter(0.5, 1.0, 30.0) is False
         assert passes_separation_filter(45.0, 1.0, 30.0) is False
-
-
-class TestPassesSurfaceBrightnessFilter:
-    """Tests for the surface brightness filter (SB > SQM + margin rejected)."""
-
-    def test_brighter_than_ceiling_passes(self):
-        # SB numerically smaller (brighter per arcsec²) than SQM + 2
-        assert passes_surface_brightness_filter(21.0, 21.0) is True
-
-    def test_at_ceiling_passes(self):
-        # Exactly SQM + 2 passes (<= comparison)
-        assert passes_surface_brightness_filter(23.0, 21.0) is True
-
-    def test_fainter_than_ceiling_rejected(self):
-        assert passes_surface_brightness_filter(23.5, 21.0) is False
-
-    def test_custom_margin(self):
-        assert passes_surface_brightness_filter(25.0, 21.0, margin=5.0) is True
-        assert passes_surface_brightness_filter(26.5, 21.0, margin=5.0) is False
 
 
 class TestInterpolateSQMToNELM:
@@ -176,13 +156,13 @@ class TestAzimuthWithinSector:
         assert azimuth_within_sector(90.0, "east") is True
 
     def test_edge_of_sector(self):
-        """Azimuth exactly at the sector edge (±60°) is included."""
-        assert azimuth_within_sector(60.0, "north") is True
-        assert azimuth_within_sector(300.0, "north") is True
+        """Azimuth exactly at the sector edge (±45°) is included."""
+        assert azimuth_within_sector(45.0, "north") is True
+        assert azimuth_within_sector(315.0, "north") is True
 
     def test_just_outside_sector(self):
         """Azimuth just beyond the sector edge is excluded."""
-        assert azimuth_within_sector(61.0, "north") is False
+        assert azimuth_within_sector(46.0, "north") is False
 
 
 class TestClassifyObjectLifecycle:

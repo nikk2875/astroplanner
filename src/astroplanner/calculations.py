@@ -119,35 +119,6 @@ def passes_separation_filter(
     return not (too_close or too_wide)
 
 
-# Margin (mag/arcsec²) above the observer's SQM before an object's mean
-# surface brightness is considered washed out (rejected in surface_brightness
-# filter mode). OpenNGC SurfBr values are B-band mag/arcsec² within the
-# 25 mag/arcsec² isophote; SQM readings are V-band mag/arcsec².
-SURFACE_BRIGHTNESS_MARGIN: float = 2.0
-
-
-def passes_surface_brightness_filter(
-    surface_brightness: float,
-    sqm: float,
-    margin: float = SURFACE_BRIGHTNESS_MARGIN,
-) -> bool:
-    """Check whether an object's surface brightness is acceptable.
-
-    On the surface brightness scale (mag/arcsec²), larger numbers are
-    fainter per unit area. Objects fainter than the observer's sky plus
-    the margin are washed out through any aperture and rejected.
-
-    Args:
-        surface_brightness: Object mean surface brightness (mag/arcsec²).
-        sqm: Observer's SQM reading (mag/arcsec²).
-        margin: Allowed margin above the SQM reading.
-
-    Returns:
-        True if the object passes the filter.
-    """
-    return surface_brightness <= sqm + margin
-
-
 def get_target_alt_az(
     ra_decimal: float,
     dec_decimal: float,
@@ -185,7 +156,7 @@ _DIRECTION_CENTERS: dict[str, float] = {
 }
 
 # Half-width of the direction sector (degrees)
-SECTOR_HALF_WIDTH_DEG: float = 60.0
+SECTOR_HALF_WIDTH_DEG: float = 45.0
 
 
 def azimuth_within_sector(

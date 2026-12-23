@@ -10,9 +10,9 @@
 
 The fetch command parses `NGC.csv` (semicolon-delimited, with header). Messier
 objects are picked up via OpenNGC's `M` cross-reference column, so no separate
-Messier catalog is needed. Surface brightness filtering (`filter_mode:
-surface_brightness` in the config) uses OpenNGC's `SurfBr` column: mean
-B-band surface brightness within the 25 mag/arcsec² isophote, galaxies only.
+Messier catalog is needed. OpenNGC's `SurfBr` column (mean B-band surface
+brightness within the 25 mag/arcsec² isophote, galaxies only) is stored in the
+database `surface_brightness` column but is not used for filtering.
 
 ## Double Stars
 

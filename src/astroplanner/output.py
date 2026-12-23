@@ -85,10 +85,10 @@ def generate_markdown(
 
     if catalog_type == "dso":
         lines.append(
-            "| Name | Constellation | RA (h:m:s) | Dec (d:m:s) | Mag | SB | Type | Angular Size | Max Alt | Transits |"
+            "| Name | Constellation | RA (h:m:s) | Dec (d:m:s) | Mag | Type | Angular Size | Max Alt | Transits |"
         )
         lines.append(
-            "|------|--------------|------------|-------------|-----|----|------|-------------|---------|----------|"
+            "|------|--------------|------------|-------------|-----|------|-------------|---------|----------|"
         )
         for target in targets:
             name = target.get("name", "Unknown")
@@ -104,13 +104,12 @@ def generate_markdown(
                 target.get("dec_seconds", 0),
             )
             mag = _format_magnitude(target.get("magnitude"))
-            sb = _format_magnitude(target.get("surface_brightness"))
             obj_type = target.get("obj_type", "Unknown")
             angular_size = target.get("angular_size", "Unknown")
             max_alt = _format_altitude(target.get("max_altitude", 0))
             transits = "✓" if target.get("transits") else "—"
             lines.append(
-                f"| {name} | {constellation} | {ra_str} | {dec_str} | {mag} | {sb} | {obj_type} | {angular_size} | {max_alt} | {transits} |"
+                f"| {name} | {constellation} | {ra_str} | {dec_str} | {mag} | {obj_type} | {angular_size} | {max_alt} | {transits} |"
             )
 
     elif catalog_type == "double_stars":

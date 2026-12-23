@@ -76,24 +76,9 @@ class TestGenerateMarkdownDSO:
         )
         assert "— | nebula" in content
 
-    def test_surface_brightness_rendered(self):
-        """The DSO table gains an SB column showing surface brightness."""
-        content = generate_markdown(
-            [_make_dso_target(surface_brightness=21.5)], "dso", _make_config()
-        )
-        assert "| Mag | SB |" in content
-        assert "| 21.5 |" in content
-
-    def test_missing_surface_brightness_shows_placeholder(self):
-        """Non-galaxies (no SB value) render an em dash in the SB column."""
-        content = generate_markdown(
-            [_make_dso_target(surface_brightness=None)], "dso", _make_config()
-        )
-        assert "| 3.5 | — |" in content
-
     def test_direction_sector_uses_constant(self):
         content = generate_markdown([], "dso", _make_config())
-        assert "south (±60° sector)" in content
+        assert "south (±45° sector)" in content
 
 
 class TestGenerateMarkdownDoubleStars:

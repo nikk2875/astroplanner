@@ -94,15 +94,13 @@ def fetch_openngc(clear: bool = False) -> int:
                     ra_seconds = float(ra_parts[2]) if len(ra_parts) > 2 else 0
                     ra_decimal = _parse_hms_to_decimal(ra_hours, ra_minutes, ra_seconds)
 
-                    # Parse Dec (+/-DD:MM:SS.s)
+                    # Parse Dec (+/-DD:MM:SS.s). The leading degree component
+                    # keeps its sign character after lstrip("+"), so float()
+                    # on it yields the signed degrees directly — negating again
+                    # would flip southern declinations back to positive.
                     dec_str = (row.get("Dec") or "").strip()
-                    dec_negative = dec_str.startswith("-")
                     dec_parts = dec_str.lstrip("+").split(":")
-                    dec_degrees = (
-                        -float(dec_parts[0])
-                        if dec_negative and len(dec_parts) > 0
-                        else (float(dec_parts[0]) if len(dec_parts) > 0 else 0)
-                    )
+                    dec_degrees = float(dec_parts[0]) if len(dec_parts) > 0 else 0
                     dec_minutes = float(dec_parts[1]) if len(dec_parts) > 1 else 0
                     dec_seconds = float(dec_parts[2]) if len(dec_parts) > 2 else 0
                     dec_decimal = _parse_dms_to_decimal(

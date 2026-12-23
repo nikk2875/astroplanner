@@ -127,22 +127,6 @@ class TestSessionConfig:
         assert config.brightest_magnitude == 3
         assert config.faintest_magnitude == 14
 
-    def test_filter_mode_default(self):
-        """filter_mode defaults to 'magnitude' when absent."""
-        config = SessionConfig(
-            latitude=0,
-            longitude=0,
-            start_time="2025-01-15T21:00:00+01:00",
-            end_time="2025-01-16T03:00:00+01:00",
-            direction="south",
-            min_altitude=20,
-            max_altitude=80,
-            telescope_diameter_mm=200,
-            sqm=21.5,
-            catalog_type="dso",
-        )
-        assert config.filter_mode == "magnitude"
-
     def test_separation_bounds_default_none(self):
         """Separation bounds are optional and default to None."""
         config = SessionConfig(
@@ -177,22 +161,6 @@ class TestSessionConfig:
         )
         assert config.min_separation_arcsec == 1.0
         assert config.max_separation_arcsec == 30.0
-
-    def test_filter_mode_surface_brightness(self):
-        config = SessionConfig(
-            latitude=0,
-            longitude=0,
-            start_time="2025-01-15T21:00:00+01:00",
-            end_time="2025-01-16T03:00:00+01:00",
-            direction="south",
-            min_altitude=20,
-            max_altitude=80,
-            telescope_diameter_mm=200,
-            sqm=21.5,
-            catalog_type="dso",
-            filter_mode="surface_brightness",
-        )
-        assert config.filter_mode == "surface_brightness"
 
     def test_time_order_validation(self):
         """Test that start_time must be before end_time."""

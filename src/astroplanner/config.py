@@ -53,11 +53,6 @@ class SessionConfig(BaseModel):
     brightest_magnitude: float | None = None
     faintest_magnitude: float | None = None
     catalog_type: Literal["dso", "double_stars"]
-    # Which criterion filters DSOs: total magnitude (default) or surface
-    # brightness. In "surface_brightness" mode, objects with a SurfBr value
-    # are filtered on it (rejected when fainter than SQM + margin); objects
-    # without one (clusters, nebulae) fall back to the magnitude filters.
-    filter_mode: Literal["magnitude", "surface_brightness"] = "magnitude"
     # Optional angular separation range (arcsec) for double stars. Both
     # optional; bounds are inclusive. Only double_stars rows have separations.
     min_separation_arcsec: float | None = None

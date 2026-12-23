@@ -7,7 +7,7 @@ start_time: "2025-01-15T21:00:00+01:00"   # Example: Jan 15, 9 PM CET
 end_time: "2025-01-16T03:00:00+01:00"      # Example: Jan 16, 3 AM CET
 
 # Observation direction (cardinal)
-# App searches ±60° sector centered on this direction
+# App searches ±45° sector centered on this direction
 direction: south
 
 # Altitude limits above horizon (degrees)
@@ -33,11 +33,3 @@ sqm: 21.5                   # Your SQM-L meter reading (typical range: 19-22)
 
 # Target catalog type
 catalog_type: dso            # "dso" or "double_stars"
-
-# Which criterion filters DSOs (dso catalog only):
-#   magnitude          - total magnitude (hard bounds above + limiting magnitude)
-#   surface_brightness - mean surface brightness; objects with SB fainter than
-#                        SQM + 2.0 mag/arcsec² are rejected as washed out.
-#                        Objects without an SB value (clusters, nebulae)
-#                        fall back to the magnitude filters.
-# filter_mode: surface_brightness
